@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weather Dashboard</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: linear-gradient(135deg, #0c1445 0%, #1a237e 50%, #0d47a1 100%); min-height: 100vh; color: white; padding: 40px 20px; }
+    .container { max-width: 680px; margin: 0 auto; }
+    h1 { font-size: 1.8rem; font-weight: 300; letter-spacing: 2px; text-transform: uppercase; opacity: 0.9; margin-bottom: 6px; }
+    .tagline { opacity: 0.5; font-size: 0.85rem; margin-bottom: 36px; letter-spacing: 1px; }
+    .search-row { display: flex; gap: 10px; margin-bottom: 12px; }
+    input { flex: 1; padding: 14px 18px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; color: white; font-size: 1rem; outline: none; backdrop-filter: blur(10px); transition: border-color 0.2s; }
+    input:focus { border-color: rgba(255,255,255,0.5); }
+    input::placeholder { color: rgba(255,255,255,0.4); }
+    .search-btn { padding: 14px 24px; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); border-radius: 12px; color: white; font-size: 1rem; cursor: pointer; backdrop-filter: blur(10px); transition: background 0.2s; font-weight: 600; }
+    .search-btn:hover { background: rgba(255,255,255,0.25); }
+    .cities { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 32px; }
+    .city-chip { padding: 6px 14px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); border-radius: 20px; font-size: 0.8rem; cursor: pointer; transition: background 0.2s; }
+    .city-chip:hover { background: rgba(255,255,255,0.18); }
+    .weather-card { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 20px; padding: 36px; backdrop-filter: blur(20px); display: none; }
+    .weather-card.visible { display: block; }
+    .city-name { font-size: 1.6rem; font-weight: 300; margin-bottom: 4px; }
+    .weather-desc { opacity: 0.6; font-size: 0.95rem; margin-bottom: 28px; }
+    .main-temp { font-size: 5rem; font-weight: 100; line-height: 1; margin-bottom: 4px; }
+    .icon { font-size: 3.5rem; margin-bottom: 20px; display: block; }
+    .feels { opacity: 0.55; font-size: 0.9rem; margin-bottom: 28px; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .stat { background: rgba(0,0,0,0.15); border-radius: 12px; padding: 16px; }
+    .stat-label { font-size: 0.75rem; opacity: 0.5; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+    .stat-value { font-size: 1.3rem; font-weight: 300; }
+    .error { color: #ff8a80; font-size: 0.9rem; padding: 14px 0; }
+    .timestamp { opacity: 0.3; font-size: 0.75rem; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>⛅ Weather</h1>
+    <p class="tagline">Real-time conditions anywhere</p>
+    <div class="search-row">
+      <input type="text" id="cityInput" placeholder="Enter a city name..." onkeydown="if(event.key==='Enter')search()">
+      <button class="search-btn" onclick="search()">Search</button>
+    </div>
+    <div class="cities" id="chips"></div>
+    <p class="error" id="error"></p>
+    <div class="weather-card" id="card">
+      <span class="icon" id="wIcon"></span>
+      <div class="city-name" id="wCity"></div>
+      <div class="weather-desc" id="wDesc"></div>
+      <div class="main-temp" id="wTemp"></div>
+      <div class="feels" id="wFeels"></div>
+      <div class="stats">
+        <div class="stat"><div class="stat-label">Humidity</div><div class="stat-value" id="wHumidity"></div></div>
+        <div class="stat"><div class="stat-label">Wind</div><div class="stat-value" id="wWind"></div></div>
+      </div>
+      <div class="timestamp" id="wTime"></div>
+    </div>
+  </div>
+
+  <script>
+    const API = 'http://localhost:3002';
+
+    async function loadCities() {
+      try {
+        const res = await fetch(API + '/cities');
+        const cities = await res.json();
+        const chips = document.getElementById('chips');
+        chips.innerHTML = cities.map(c => `<span class="city-chip" onclick="fetchCity('${c}')">${c}</span>`).join('');
+      } catch {}
+    }
+
+    async function search() {
+      const val = document.getElementById('cityInput').value.trim();
+      if (!val) return;
+      await fetchCity(val);
+    }
+
+    async function fetchCity(city) {
+      document.getElementById('error').textContent = '';
+      document.getElementById('card').classList.remove('visible');
+      try {
+        const res = await fetch(API + '/weather/' + encodeURIComponent(city));
+        const data = await res.json();
+        if (!res.ok) { document.getElementById('error').textContent = data.error; return; }
+        document.getElementById('wIcon').textContent = data.icon;
+        document.getElementById('wCity').textContent = data.city;
+        document.getElementById('wDesc').textContent = data.desc;
+        document.getElementById('wTemp').textContent = data.temp + '°C';
+        document.getElementById('wFeels').textContent = 'Feels like ' + data.feels + '°C';
+        document.getElementById('wHumidity').textContent = data.humidity + '%';
+        document.getElementById('wWind').textContent = data.wind + ' km/h';
+        document.getElementById('wTime').textContent = 'Updated ' + new Date(data.timestamp).toLocaleTimeString();
+        document.getElementById('card').classList.add('visible');
+      } catch {
+        document.getElementById('error').textContent = 'Cannot connect to backend. Make sure it is running on port 3002.';
+      }
+    }
+
+    loadCities();
+  </script>
+</body>
+</html>
